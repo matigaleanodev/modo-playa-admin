@@ -1,50 +1,56 @@
-name: CI
+name: Validate
 
+# Validación sin credenciales. En main la invocan los workflows post-merge.
 on:
+  push:
+    branches: [dev]
   pull_request:
-    branches:
-      - main
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
+    branches: [dev, main]
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: true
 
 jobs:
-  ci:
-    name: Lint, test y build
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
-
-    env:
-      CI: true
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install dependencies
+      - name: Revisión de dependencias nuevas
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          show-openssf-scorecard: false
+      - name: Versión del release
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/')
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: node scripts/release.mjs check "$HEAD_REF"
+      - name: Pruebas de la automatización
+        run: |
+          node --test scripts/release.test.mjs
+          python3 .github/scripts/check-branch-policy.py --self-test
+      - name: Instalación reproducible
         run: npm ci --no-audit --no-fund
-
-      - name: Run lint
+      - name: Lint
         run: npm run lint
-
-      - name: Run tests
+      - name: Tests
         run: npm run test -- --watch=false --browsers=ChromeHeadlessCI
-
-      - name: Build project
+      - name: Build
         run: npm run build -- --configuration production --no-progress
