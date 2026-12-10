@@ -21,6 +21,12 @@ Si existe un workspace con AGENTS.md en los directorios padre, leerlo explícita
 - Revisar requisitos de fixtures/cuentas antes de ejecutar e2e; no usar producción por defecto.
 - Consultar ARCHITECTURE y DEVELOPMENT para integración y estructura.
 
+## Ramas y checks
+
+- `dev` es la rama de trabajo: `feat/*` y `fix/*` salen de `dev`; `release/X.Y.Z` va a `main`.
+- `dev` y `main` se actualizan por PR con merge commit y los checks `verify` y `branch-policy`. Sin push directo, force-push ni borrado.
+- Los PR no despliegan ni publican; no hay despliegue automatizado de este panel.
+
 ## Restricciones
 
 - No duplicar reglas críticas de negocio ni autorización del backend en el cliente.
@@ -28,3 +34,9 @@ Si existe un workspace con AGENTS.md en los directorios padre, leerlo explícita
 - No inventar un segundo flujo de media ni transferir credenciales de almacenamiento al navegador.
 - Validar cambios de API contra modo-playa-api-cloud o la implementación compatible seleccionada.
 - Diferenciar verificación web y comportamiento Android en cambios nativos.
+
+## Releases
+
+- En `release/X.Y.Z`: `npm version X.Y.Z --no-git-tag-version --allow-same-version`, notas en la sección `## X.Y.Z` de `CHANGELOG.md` y `node scripts/release.mjs check release/X.Y.Z`.
+- `release.yml` valida el commit integrado en `main` y publica el tag y la GitHub Release. No mueve tags ni duplica; `0.0.0` no se publica.
+- `sync-dev.yml` abre `fix/sync-main-<sha>` hacia `dev` con auto-merge. Requiere el secret `DEV_SYNC_PAT`; sin él falla e indica cómo abrir el PR a mano.
